@@ -31,13 +31,20 @@ jobs:
             sleep 5
           done
           exit 1
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.25"
+      # h2spec has no go.mod, so `go install` resolved its dependencies to
+      # their newest releases and broke whenever one needed a newer Go.
+      # The release binary is fixed by its checksum.
       - name: Install h2spec
-        run: go install github.com/summerwind/h2spec/cmd/h2spec@v2.2.1
+        env:
+          H2SPEC_VERSION: v2.2.1
+          H2SPEC_SHA256: 1b04c79249d9e9d9db0cb06ea84784637bfca1300ae308c30063a0115e90599a
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/h2spec.tar.gz" \
+            "https://github.com/summerwind/h2spec/releases/download/${H2SPEC_VERSION}/h2spec_linux_amd64.tar.gz"
+          echo "${H2SPEC_SHA256}  $RUNNER_TEMP/h2spec.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/h2spec.tar.gz" -C "$RUNNER_TEMP" h2spec
       - name: Run h2spec smoke
-        run: opam exec -- env H2SPEC="$HOME/go/bin/h2spec" ./ops/compliance/run_h2spec.sh
+        run: opam exec -- env H2SPEC="$RUNNER_TEMP/h2spec" ./ops/compliance/run_h2spec.sh
 
   interop_smoke:
     runs-on: ubuntu-latest
